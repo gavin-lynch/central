@@ -10,6 +10,7 @@
     "publish": "node --require esbuild-register prisma/publish.ts",
     "push": "npx prisma db push",
     "start": "cross-env NODE_ENV=production node ./server.js",
+    "test": "node --require esbuild-register --test app/link-health/*.test.ts",
     "typecheck": "tsc"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     "isbot": "^3.6.5",
     "luxon": "^3.3.0",
     "morgan": "^1.10.0",
+    "playwright": "1.66.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "remix-validated-form": "^4.6.11",

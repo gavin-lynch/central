@@ -1,3 +1,5 @@
+// esbuild-register (the worker and scripts) compiles JSX to React.createElement.
+import React from "react"; // eslint-disable-line @typescript-eslint/no-unused-vars
 import {
   Body,
   Button,
