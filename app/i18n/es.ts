@@ -1,4 +1,5 @@
 import { en } from "./en";
+import { linkHealthEs } from "../link-health/i18n";
 
 export const es: typeof en = {
   about: "Acerca de este software",
@@ -89,6 +90,7 @@ export const es: typeof en = {
       instructions: "Toque el botón de abajo para aceptar:",
       subject: "Bienvenido a {accountName}",
     },
+    link_health: linkHealthEs.email,
     login: {
       buttonText: "Confirmar correo electrónico",
       headline: `Una vez que hayas confirmado que {email} es tu dirección de correo electrónico, iniciarás sesión en el sitio.`,
@@ -213,6 +215,7 @@ export const es: typeof en = {
     TR: "Turco",
     UK: "Ucraniano",
   },
+  link_health: linkHealthEs.page,
   load_more: "Cargar {count} más",
   loading: "Cargando…",
   meetings: {

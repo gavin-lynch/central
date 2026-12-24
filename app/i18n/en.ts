@@ -1,3 +1,5 @@
+import { linkHealthEn } from "../link-health/i18n";
+
 export const en = {
   about: "About this software",
   account: {
@@ -87,6 +89,7 @@ export const en = {
       instructions: "Tap the button below to accept:",
       subject: "Welcome to {accountName}",
     },
+    link_health: linkHealthEn.email,
     login: {
       buttonText: "Confirm email",
       headline: `Once you’ve confirmed that {email} is your email address, you’ll be logged in to the site.`,
@@ -204,6 +207,7 @@ export const en = {
     TR: "Turkish",
     UK: "Ukrainian",
   },
+  link_health: linkHealthEn.page,
   load_more: "Load {count} more",
   loading: "Loading…",
   meetings: {

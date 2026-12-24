@@ -48,6 +48,10 @@ export function Header() {
         url: "/activity",
         label: strings.activity.title,
       },
+      {
+        url: "/link-health",
+        label: strings.link_health.title,
+      },
       { url: "/reports", label: strings.reports.title },
     ],
     secondary: [

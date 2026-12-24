@@ -189,3 +189,163 @@ model User {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 }
+
+// Link health: whether each meeting's conference URL actually works.
+//
+// These are deliberately separate collections rather than fields on Meeting.
+// Adding fields to Meeting would pull them through getFields/formatValidator/
+// the save option pipeline and the admin form, and every consumer of the
+// meeting document would have to learn about them. Link check state is a
+// sidecar keyed by meetingID; deleting a meeting should not need to know it
+// exists.
+//
+// `status` stores the CheckStatus union from app/link-health/types.ts:
+//   valid | invalid_link | invalid_format | rate_limited | blocked | network_error
+// Only `invalid_link` can ever become `confirmedInvalidAt`, and only after two
+// consecutive failing runs (app/link-health/verdict.ts).
+
+model LinkCheck {
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
+  accountID           String    @db.ObjectId
+  meetingID           String    @unique @db.ObjectId
+  url                 String
+  // host + path, ignoring the passcode and query: the probe identity. A new
+  // urlHash means a new link, so the streak resets.
+  urlHash             String
+  status              String
+  reason              String?
+  // Why: not_found, host_inactive, external_meeting, ... (OutcomeKind in
+  // app/link-health/types.ts). A "maybe invalid" warning is status `blocked`
+  // with a kind in WARNING_KINDS.
+  kind                String?
+  // The latest real answer, "valid" or "invalid_link", ignoring checks that
+  // got none. While Zoom's bot check is up only links last answered valid are
+  // loaded: anything else would just be hidden again.
+  lastAnswer          String?
+  httpStatus          Int?
+  lastCheckedAt       DateTime?
+  firstFailedAt       DateTime?
+  consecutiveFailures Int       @default(0)
+  // Total probes since the last settled verdict. Distinct from the failure
+  // streak: throttles increment this but must never touch the streak. Used only
+  // to stop retrying a link that Zoom will not answer for.
+  attempts            Int       @default(0)
+  confirmedInvalidAt  DateTime?
+  // Queue fields. nextCheckAt is null when the link is parked (paused, archived,
+  // or non-Zoom); leaseToken/leaseExpiresAt make claiming crash-safe.
+  nextCheckAt         DateTime?
+  leaseToken          String?
+  leaseExpiresAt      DateTime?
+  paused              Boolean   @default(false)
+  // How many times the group has been told, and when we last told them. Two at
+  // most: silence is better than nagging, and a link nobody fixes is a job for
+  // a person, not for a cron job.
+  remindersSent       Int       @default(0)
+  lastNotifiedAt      DateTime?
+  // "Check now": who asked and when, cleared when the check settles. Caps how
+  // many on-demand checks one person can have waiting.
+  requestedBy         String?   @db.ObjectId
+  requestedAt         DateTime?
+  // A person's answer to a 🟠 "maybe invalid" page: "valid" or "invalid_link",
+  // for that page (`reviewedKind`). It stands while Zoom keeps showing the same
+  // page; any other answer clears it.
+  reviewedAs          String?
+  reviewedKind        String?
+  reviewedBy          String?   @db.ObjectId
+  reviewedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([nextCheckAt])
+  @@index([confirmedInvalidAt])
+  @@index([accountID, nextCheckAt])
+}
+
+model LinkCheckEvent {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  meetingID  String   @db.ObjectId
+  runID      String?  @db.ObjectId
+  checkedAt  DateTime
+  status     String
+  reason     String?
+  kind       String?
+  httpStatus Int?
+  durationMs Int?
+  confirmed  Boolean  @default(false)
+
+  @@index([meetingID, checkedAt])
+}
+
+model LinkCheckRun {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  accountID      String?   @db.ObjectId
+  startedAt      DateTime
+  finishedAt     DateTime?
+  outcome        String? // completed | budget_exhausted | stopped | failed
+  checkedCount   Int       @default(0)
+  validCount     Int       @default(0)
+  invalidCount   Int       @default(0)
+  throttledCount Int       @default(0)
+  errorCount     Int       @default(0)
+  // 🟠 maybe-invalid answers (not counted as throttled).
+  warningCount   Int?
+  // Of throttledCount: links that only showed a bot check already up. Not
+  // refusals, so they do not slow the next run down.
+  hiddenCount    Int?
+  // consecutive_throttles | throttle_ratio | refused | control_failed | ...
+  stopReason     String?
+  errorMessage   String?
+
+  @@index([startedAt])
+}
+
+// What Zoom has seen from this address recently: one row per page load, per
+// invalid answer and per bot check (app/link-health/ledger.ts). Shared by every
+// worker process, so back-to-back runs stay under Zoom's limit. Not
+// account-scoped: Zoom counts per address, not per account. `route` names the
+// address (direct, or a proxy) so each is counted on its own.
+model LinkCheckLedger {
+  id    String   @id @default(auto()) @map("_id") @db.ObjectId
+  route String   @default("direct")
+  kind  String // load | invalid | gate
+  at    DateTime
+
+  @@index([route, at])
+}
+
+// One Zoom page load at a time per outgoing address, across every process
+// (app/link-health/lock.ts): held from reading the ledger to recording the
+// answer. A lease, so a crashed holder frees it.
+model LinkCheckLock {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  route     String   @unique
+  holder    String?
+  expiresAt DateTime
+}
+
+// The always-on checker (`probe-worker --serve`) says it is alive, so the
+// meeting screen can promise an answer instead of "queued for the next run".
+model LinkCheckWorker {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  accountID        String    @unique @db.ObjectId
+  route            String
+  lastSeenAt       DateTime
+  // When its control links last passed; within the ledger window it may load
+  // a working link without running them first.
+  controlsPassedAt DateTime?
+}
+
+// A human saying "the link did not work". The only signal that comes from
+// someone who actually tried, and the reason a priority re-probe exists.
+model LinkReport {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  meetingID     String   @db.ObjectId
+  kind          String // join_failed | no_host | wrong_meeting | other
+  source        String   @default("public")
+  createdAt     DateTime @default(now())
+  // Never store an IP or user agent verbatim; a salted hash is enough to spot
+  // one person spamming the button without keeping anything personal.
+  userAgentHash String?
+
+  @@index([meetingID, createdAt])
+}

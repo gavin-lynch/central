@@ -22,6 +22,7 @@ import {
   Columns,
   Form,
   Panel,
+  LinkHealthName,
   Table,
   Template,
 } from "~/components";
@@ -37,6 +38,7 @@ import {
   validObjectId,
 } from "~/helpers";
 import { useTranslation } from "~/hooks";
+import { getLinkChecks } from "~/link-health/db.server";
 import { addGroupRep, editGroupRep, removeGroupRep } from "~/models";
 import { db, getIDs, getStrings, jsonWith } from "~/utils";
 
@@ -224,11 +226,12 @@ export const loader: LoaderFunction = async ({ params: { id }, request }) => {
     where: { groupID: id },
   });
 
-  return jsonWith(request, { activities, group, users });
+  const checks = await getLinkChecks(group.meetings.map(({ id }) => id));
+  return jsonWith(request, { activities, checks, group, users });
 };
 
 export default function GroupEdit() {
-  const { activities, alert, group, users } = useLoaderData();
+  const { activities, alert, checks, group, users } = useLoaderData();
   const strings = useTranslation();
   const actionData = useActionData();
   const alerts = { ...actionData, ...alert };
@@ -270,7 +273,14 @@ export default function GroupEdit() {
                   timezone,
                   types,
                 }: Meeting & { languages: Language[]; types: Type[] }) => ({
-                  name,
+                  name: (
+                    <LinkHealthName
+                      check={checks.find(
+                        (c: { meetingID: string }) => c.meetingID === id,
+                      )}
+                      name={name}
+                    />
+                  ),
                   id,
                   link: `/meetings/${id}`,
                   types: [...languages, ...types].map(({ code }) => code),

@@ -16,6 +16,7 @@ import {
   HelpTopic,
   Panel,
   Template,
+  useLinkHealthField,
 } from "~/components";
 import { ArchiveForm } from "~/components/ArchiveForm";
 import {
@@ -28,15 +29,29 @@ import {
 } from "~/helpers";
 import { useTranslation, useUser } from "~/hooks";
 import { en } from "~/i18n";
+import {
+  getMeetingLinkHealth,
+  manualProbeMessage,
+  probeMeetingNow,
+} from "~/link-health/db.server";
 import { getMeeting } from "~/models";
 import { db, getIDs, getStrings, jsonWith, optionsInUse } from "~/utils";
 
 export const action: ActionFunction = async ({ params: { id }, request }) => {
   const meeting = await getMeeting(id);
-  const { userID } = await getIDs(request);
+  const { accountID, userID } = await getIDs(request);
   const strings = await getStrings(request);
 
   const formData = await request.formData();
+
+  if (formData.get("subaction") === "recheck") {
+    const result = await probeMeetingNow({
+      accountID,
+      meetingID: id as string,
+      userID,
+    });
+    return json(manualProbeMessage(result, strings.link_health));
+  }
 
   if (formData.has("subaction")) {
     const archived = formData.get("subaction") === "archive";
@@ -182,6 +197,7 @@ export const loader: LoaderFunction = async ({ params: { id }, request }) => {
 
   return jsonWith(request, {
     meeting,
+    linkHealth: await getMeetingLinkHealth(accountID, id as string),
     optionsInUse: await optionsInUse(accountID),
     saveOptions,
   });
@@ -193,7 +209,13 @@ export const meta: MetaFunction = () => ({
 
 export default function EditMeeting() {
   const actionData = useActionData<typeof action>();
-  const { alert, meeting, optionsInUse, saveOptions } = useLoaderData();
+  const { alert, linkHealth, meeting, optionsInUse, saveOptions } =
+    useLoaderData();
+  const linkHealthField = useLinkHealthField(
+    linkHealth,
+    meeting.id,
+    !!meeting.conference_url,
+  );
   const navigate = useNavigate();
   const { accountUrl } = useUser();
   const alerts = { ...alert, ...actionData };
@@ -212,6 +234,7 @@ export default function EditMeeting() {
           <>
             {alerts && <Alerts data={alerts} />}
             <Form
+              {...linkHealthField}
               cancel={() => navigate(`/groups/${meeting.group.id}`)}
               form="meeting"
               optionsInUse={optionsInUse}

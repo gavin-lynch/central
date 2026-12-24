@@ -1,0 +1,30 @@
+# The link-health probe worker: its own image, its own service, its own egress.
+#
+# It loads each Zoom link in a headless Chromium (app/link-health/render.server.ts),
+# so it needs a browser, which the web image deliberately does not have. The
+# official Playwright image ships Chromium and its system libraries for exactly
+# the Playwright version in package.json; keep the two in step.
+#
+#   docker build -f Dockerfile.worker -t central-probe-worker .
+#   docker run --rm --env-file .env.worker central-probe-worker
+#
+# Required env: DATABASE_URL, SESSION_SECRET (the notice emails build login
+# links), PROBE_ACCOUNT_ID, PROBE_CONTROLS_ALIVE.
+# See app/link-health/README.md, "Configuration".
+FROM mcr.microsoft.com/playwright:v1.66.1-noble
+
+WORKDIR /usr/app
+COPY package.json package-lock.json ./
+# Dev dependencies too: the worker runs TypeScript through esbuild-register.
+RUN npm ci --ignore-scripts
+COPY prisma ./prisma
+RUN npx prisma generate
+COPY app ./app
+COPY tsconfig.json ./
+
+# The browser is already in the image; never download another at runtime.
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+# Not root inside the browser sandbox.
+USER pwuser
+
+CMD ["node", "--require", "esbuild-register", "app/link-health/scripts/probe-worker.ts"]

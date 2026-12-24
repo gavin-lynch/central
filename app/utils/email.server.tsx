@@ -1,3 +1,5 @@
+// esbuild-register (the worker and scripts) compiles JSX to React.createElement.
+import React from "react"; // eslint-disable-line @typescript-eslint/no-unused-vars
 import { render } from "@react-email/render";
 import { Resend } from "resend";
 
@@ -10,6 +12,7 @@ export async function sendMail({
   accountID,
   buttonLink,
   buttonText,
+  footer,
   headline,
   instructions,
   request,
@@ -19,6 +22,8 @@ export async function sendMail({
   accountID: string;
   buttonLink: string;
   buttonText: string;
+  /** Overrides the default footer, which is wrong for mail nobody asked for. */
+  footer?: string;
   headline: string;
   instructions: string;
   request: Request;
@@ -46,10 +51,12 @@ export async function sendMail({
       config.defaultTheme) as keyof typeof config.themes,
     buttonLink: `${baseUrl}${buttonLink}`,
     buttonText,
-    footer: formatString(strings.email.footer, {
-      accountName: account?.name ?? "??",
-      time: new Date().toLocaleTimeString(),
-    }),
+    footer:
+      footer ??
+      formatString(strings.email.footer, {
+        accountName: account?.name ?? "??",
+        time: new Date().toLocaleTimeString(),
+      }),
     headline,
     imageHeight: 48,
     imageSrc:

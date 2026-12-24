@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useIsSubmitting, ValidatedForm } from "remix-validated-form";
 
 import {
@@ -21,8 +22,10 @@ import {
 import { useGeocode, useTranslation } from "~/hooks";
 
 export function Form({
+  after,
   cancel,
   form,
+  labelExtras,
   optionsInUse,
   values,
   isAdmin,
@@ -33,8 +36,12 @@ export function Form({
   submitLoadingText,
   submitText,
 }: {
+  /** A full-width row shown after the named field. */
+  after?: { [name: string]: React.ReactNode };
   cancel?: () => void;
   form: Model;
+  /** Shown at the end of the named field's label row. */
+  labelExtras?: { [name: string]: React.ReactNode };
   onSubmit?: () => void;
   optionsInUse?: { [key: string]: string[] };
   values?: { [key: string]: string | string[] };
@@ -88,116 +95,129 @@ export function Form({
                       value={values?.[name]}
                     />
                   ) : (
-                    <div
-                      className={cx("col-span-12", {
-                        "sm:col-span-1": span === 1,
-                        "sm:col-span-2": span === 2,
-                        "sm:col-span-3": span === 3,
-                        "sm:col-span-4": span === 4,
-                        "sm:col-span-5": span === 5,
-                        "sm:col-span-6": span === 6,
-                        "sm:col-span-7": span === 7,
-                        "sm:col-span-8": span === 8,
-                        "sm:col-span-9": span === 9,
-                        "sm:col-span-10": span === 10,
-                        "sm:col-span-11": span === 11,
-                      })}
-                      key={name}
-                    >
-                      <Label htmlFor={name}>{label}</Label>
-                      {type === "checkbox" && (
-                        <Checkbox
-                          {...fields[name]}
-                          name={name}
-                          defaultChecked={values?.[name]}
-                        />
+                    <Fragment key={name}>
+                      <div
+                        className={cx("col-span-12", {
+                          "sm:col-span-1": span === 1,
+                          "sm:col-span-2": span === 2,
+                          "sm:col-span-3": span === 3,
+                          "sm:col-span-4": span === 4,
+                          "sm:col-span-5": span === 5,
+                          "sm:col-span-6": span === 6,
+                          "sm:col-span-7": span === 7,
+                          "sm:col-span-8": span === 8,
+                          "sm:col-span-9": span === 9,
+                          "sm:col-span-10": span === 10,
+                          "sm:col-span-11": span === 11,
+                        })}
+                      >
+                        {labelExtras?.[name] ? (
+                          <div className="flex flex-wrap items-start justify-between gap-x-2">
+                            <Label htmlFor={name}>{label}</Label>
+                            {labelExtras[name]}
+                          </div>
+                        ) : (
+                          <Label htmlFor={name}>{label}</Label>
+                        )}
+                        {type === "checkbox" && (
+                          <Checkbox
+                            {...fields[name]}
+                            name={name}
+                            defaultChecked={values?.[name]}
+                          />
+                        )}
+                        {type === "checkboxes" && (
+                          <Checkboxes
+                            {...fields[name]}
+                            name={name}
+                            optionsInUse={optionsInUse?.[name]}
+                            values={values?.[name] ?? defaultValue}
+                          />
+                        )}
+                        {[
+                          "email",
+                          "number",
+                          "tel",
+                          "text",
+                          "time",
+                          "url",
+                        ].includes(type) && (
+                          <Input
+                            {...fields[name]}
+                            defaultValue={values?.[name] ?? defaultValue}
+                            disabled={disabled}
+                            name={name}
+                          />
+                        )}
+                        {type === "colors" && (
+                          <div className="items-top grid grid-cols-5 gap-2">
+                            {Object.keys(config.themes).map((color) => {
+                              const {
+                                background,
+                                backgroundHover,
+                                focusRing,
+                                label,
+                                text,
+                              } =
+                                config.themes[
+                                  color as keyof typeof config.themes
+                                ];
+                              return (
+                                <input
+                                  key={color}
+                                  type="radio"
+                                  name={name}
+                                  value={color}
+                                  title={color}
+                                  defaultChecked={color === values?.[name]}
+                                  className={cx(
+                                    "relative flex h-10 w-full cursor-pointer justify-center rounded border-0 checked:ring-2 checked:ring-offset-1",
+                                    background,
+                                    backgroundHover,
+                                    className,
+                                    focusRing,
+                                    text,
+                                  )}
+                                  aria-label={label}
+                                />
+                              );
+                            })}
+                          </div>
+                        )}
+                        {type === "geocode" && (
+                          <Geocode
+                            {...fields[name]}
+                            defaultValue={values?.[name] as string}
+                            name={name}
+                          />
+                        )}
+                        {type === "select" && (
+                          <Select
+                            {...fields[name]}
+                            className={className}
+                            defaultValue={
+                              (values?.[name] ?? defaultValue) as
+                                | string
+                                | number
+                            }
+                            name={name}
+                          />
+                        )}
+                        {type === "select-multiple" && (
+                          <SelectMultiple name={name} options={options} />
+                        )}
+                        {type === "textarea" && (
+                          <Textarea
+                            {...fields[name]}
+                            defaultValue={values?.[name]}
+                            name={name}
+                          />
+                        )}
+                      </div>
+                      {after?.[name] && (
+                        <div className="col-span-12">{after[name]}</div>
                       )}
-                      {type === "checkboxes" && (
-                        <Checkboxes
-                          {...fields[name]}
-                          name={name}
-                          optionsInUse={optionsInUse?.[name]}
-                          values={values?.[name] ?? defaultValue}
-                        />
-                      )}
-                      {[
-                        "email",
-                        "number",
-                        "tel",
-                        "text",
-                        "time",
-                        "url",
-                      ].includes(type) && (
-                        <Input
-                          {...fields[name]}
-                          defaultValue={values?.[name] ?? defaultValue}
-                          disabled={disabled}
-                          name={name}
-                        />
-                      )}
-                      {type === "colors" && (
-                        <div className="items-top grid grid-cols-5 gap-2">
-                          {Object.keys(config.themes).map((color) => {
-                            const {
-                              background,
-                              backgroundHover,
-                              focusRing,
-                              label,
-                              text,
-                            } =
-                              config.themes[
-                                color as keyof typeof config.themes
-                              ];
-                            return (
-                              <input
-                                key={color}
-                                type="radio"
-                                name={name}
-                                value={color}
-                                title={color}
-                                defaultChecked={color === values?.[name]}
-                                className={cx(
-                                  "relative flex h-10 w-full cursor-pointer justify-center rounded border-0 checked:ring-2 checked:ring-offset-1",
-                                  background,
-                                  backgroundHover,
-                                  className,
-                                  focusRing,
-                                  text,
-                                )}
-                                aria-label={label}
-                              />
-                            );
-                          })}
-                        </div>
-                      )}
-                      {type === "geocode" && (
-                        <Geocode
-                          {...fields[name]}
-                          defaultValue={values?.[name] as string}
-                          name={name}
-                        />
-                      )}
-                      {type === "select" && (
-                        <Select
-                          {...fields[name]}
-                          className={className}
-                          defaultValue={
-                            (values?.[name] ?? defaultValue) as string | number
-                          }
-                          name={name}
-                        />
-                      )}
-                      {type === "select-multiple" && (
-                        <SelectMultiple name={name} options={options} />
-                      )}
-                      {type === "textarea" && (
-                        <Textarea
-                          {...fields[name]}
-                          defaultValue={values?.[name]}
-                          name={name}
-                        />
-                      )}
-                    </div>
+                    </Fragment>
                   );
                 })}
             </div>
